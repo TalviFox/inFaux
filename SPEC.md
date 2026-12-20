@@ -1,6 +1,6 @@
-﻿# inFaux Detailed Technical Specification
+# inFaux Detailed Technical Specification
 
-> **Specification Version:** 1.2.0  
+> **Specification Version:** 1.2.2  
 > **Document Status:** Active Specification  
 > **Repository:** [TalviFox/inFaux](https://github.com/TalviFox/inFaux)  
 > **Companion Document:** [README.md](README.md)
@@ -29,8 +29,8 @@ Traditional Windows hardware monitoring utilities rely on Ring-0 kernel drivers 
 |  |  +---------+---------+  +---------+---------+  +------+------+  |  |
 |  +------------|----------------------|-------------------|---------+  |
 |               |                      |                   |            |
-|       Win32 / PDH / COM       SMART NVMe / GPU    Local Loopback      |
-|               |                      |            (127.0.0.1:8765)    |
+|       Win32 / PDH / COM       SMART NVMe / GPU     Loopback / LAN     |
+|               |                      |         (def: 127.0.0.1:8765)  |
 +---------------|----------------------|-------------------|------------+
                 v                      v                   v
 +-----------------------------------------------------------------------+
@@ -40,7 +40,7 @@ Traditional Windows hardware monitoring utilities rely on Ring-0 kernel drivers 
 |  | (CPU, RAM, Net)  |  | (DirectX, GPU)    |  | (BTHome v2 Beacons)|  |
 |  +------------------+  +-------------------+  +--------------------+  |
 +-----------------------------------------------------------------------+
-|  ZERO KERNEL DRIVERS  |  ZERO RING-0 HOOKS  |  ZERO VULNERABILITIES   |
+|  ZERO KERNEL DRIVERS  |   ZERO RING-0 HOOKS   |    ZERO BYOVD RISK    |
 +-----------------------------------------------------------------------+
 ```
 
@@ -49,6 +49,7 @@ Traditional Windows hardware monitoring utilities rely on Ring-0 kernel drivers 
 * **RAM Footprint:** ~115 MB steady-state private working set.
 * **Process Count:** Single process (`inFaux.exe`); zero helper daemons or telemetry collectors.
 * **Single Instance Enforcement:** Named system mutex (`inFaux_SingleInstance_Mutex`) ensures one active instance per user session. Subsequent launches focus the active window or flash the system tray icon.
+* **Diagnostics & Logging:** Operational logs write to `%LOCALAPPDATA%\inFaux\infaux.log` and unhandled crash dumps always write to `%LOCALAPPDATA%\inFaux\crash.log` regardless of install path or working directory.
 
 ---
 
@@ -94,7 +95,7 @@ Where:
 * $\text{TDP}$ is the processor thermal design power (auto-detected or overridden in settings).
 
 ### 2.5 Localized Per-Core Thermal Flux Modeling
-Individual cores and compute clusters (e.g., AMD Zen CCX / CCD or Intel P-Core / E-Core clusters) exhibit non-uniform temperature gradients during asymmetric workloads. `inFaux` distributes thermal bloat across the package matrix:
+Individual cores and compute clusters (e.g., AMD Zen CCX / CCD or Intel P-Core / E-Core clusters) exhibit non-uniform temperature gradients during asymmetric workloads. `inFaux` distributes thermal load across the package matrix:
 * Cores sustaining boost frequencies ($f_i > f_{\text{base}}$) at high loads receive localized positive thermal deltas (+4°C to +18°C above IHS base).
 * Idle cores adjacent to loaded clusters reflect conductive bleed while idle isolated cores remain near the cold plate floor.
 
@@ -103,8 +104,8 @@ Physical boundary clamps ensure thermal metrics remain within physically possibl
 * **Cooling Floor Clamp:** $T_{\text{CPU}} \ge T_{\text{ambient}}$ (the CPU cannot read cooler than the air or liquid cooling it).
 * **Radiator Delta Clamp:** For liquid-cooled systems, $T_{\text{die}} \ge T_{\text{radiator\_exhaust}} + \Delta T_{\text{TIM\_minimum}}$.
 * **Honest Telemetry Tagging:** Every metric emitted via UI, Tray, and API is tagged:
-  * `[Measured]` -  Direct diode readings (GPU core, GPU hotspot, NVMe drive, BLE thermometers).
-  * `[Estimated]` -  Solved thermodynamic observer values (CPU package, individual core temperatures).
+  * `[Measured]` — Direct diode readings (GPU core, GPU hotspot, NVMe drive, BLE thermometers).
+  * `[Estimated]` — Solved thermodynamic observer values (CPU package, individual core temperatures).
 
 ---
 
@@ -160,183 +161,9 @@ Physical boundary clamps ensure thermal metrics remain within physically possibl
 ### 4.1 In-App Lifecycle Management
 * **1-Click Installation:** Directly extracts and registers the plugin into `%APPDATA%\Elgato\StreamDeck\Plugins\` without requiring manual file copying or marketplace accounts.
 * **Automatic Version Sync:** Detects existing installations and provides in-app upgrade and clean uninstallation buttons within the Settings view.
+* **Self-Healing Reconnect (`v1.2.2`):** Includes automatic reconnect logic with a stale-connection watchdog and fallback request timeout so tiles recover automatically after an `inFaux` restart.
 
 ### 4.2 Dynamic Canvas Rendering
 * Keys render at 144x144 pixel resolution via HTML5 Canvas / SVG vector rendering.
 * Displays real-time hardware gauges for **CPU**, **GPU**, **RAM**, **Network**, and **BT Sensor** with progress arcs, metric units, and status badges.
-* **Theme Modes:**
-  * *Monochrome:* Clean high-contrast white on dark slate.
-  * *Theme Accent:* Synchronizes with the active Fox Coat palette.
-  * *Reactive:* Real-time thermal grading (Green `< 65°C`, Amber `65°C - 79°C`, Red `≥ 80°C`).
-
-### 4.3 Property Inspector & Interactive Tap
-* **Dynamic Key Renaming:** Allows custom text headers (e.g. `RTX 4090`, `OFFICE`, `DESK`) directly from the Property Inspector without obscuring numeric metrics.
-* **Interactive Quick Tap:**
-  * *GPU / Net:* Tap the key to cycle between multiple physical adapters.
-  * *BT Sensor:* Tap to toggle instantly between Temperature and Humidity readings.
-
----
-
-## 5. Dynamic Numeric System Tray Engine
-
-The system tray engine generates real-time numeric temperature badges rendered directly onto the Windows taskbar icon area.
-
-* **Pixel Buffer Generation:** Live GDI+ 16x16 / 32x32 dynamic bitmaps rendered per polling cycle.
-* **Theme Reactivity:** Matches foreground and background colors of the active Fox Coat theme.
-* **Escalation Colors:**
-  * Nominal (`< 65°C`): Theme accent color
-  * Warning (`65°C - 79°C`): Safety Amber (`#F59E0B`)
-  * Critical (`≥ 80°C`): Hot Alert Red (`#EF4444`)
-* **Sensor Selection:** Right-click context menu enables switching target telemetry between:
-  * `cpu_temp` (CPU Package Temperature)
-  * `gpu_temp` (Primary Discrete GPU Core Temperature)
-  * `auto_max_temp` (Highest of CPU or GPU)
-
----
-
-## 6. Embedded Local API Reference
-
-The telemetry server embeds an ASP.NET Core Kestrel instance running on `http://127.0.0.1:8765`. By default, the server binds strictly to the local loopback interface for security.
-
-### 6.1 Endpoints Overview
-
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/` | Root manifest, version, and documentation index |
-| `GET` | `/api/v1/summary` | Curated JSON snapshot of all system telemetry |
-| `GET` | `/api/v1/sensors` | Flat array of all registered sensors with min/max tracking |
-| `GET` | `/api/v1/sensors/{category}` | Category-filtered sensors (`cpu`, `gpu`, `memory`, `storage`, `network`) |
-| `GET` | `/api/v1/history/{metricId}` | 60-second rolling ring buffer for sparklines |
-| `GET` | `/api/v1/health` | Service health status, uptime, and poll cycle latency |
-| `WS` | `/api/v1/stream` | Full-duplex WebSocket streaming live telemetry frames |
-
-### 6.2 Curated Telemetry Snapshot (`GET /api/v1/summary`)
-```json
-{
-  "timestamp": "2026-10-12T15:00:00Z",
-  "cpu": {
-    "name": "AMD Ryzen 7 PRO 7840U w/ Radeon 780M Graphics",
-    "tempC": 39.5,
-    "loadPercent": 14.8,
-    "powerWatts": 18.2,
-    "clockGhz": 3.30,
-    "coreCount": 8,
-    "cores": [
-      { "name": "Core 0", "tempC": 39.2, "clockMhz": 3294, "loadPercent": 12.0 },
-      { "name": "Core 1", "tempC": 40.1, "clockMhz": 3410, "loadPercent": 18.5 }
-    ]
-  },
-  "gpu": {
-    "name": "AMD Radeon 780M Graphics",
-    "isDiscrete": false,
-    "vendor": "AMD",
-    "tempC": 39.5,
-    "hotspotTempC": null,
-    "loadPercent": 0.0,
-    "powerWatts": 1.8,
-    "vramUsedGb": 0.35,
-    "vramTotalGb": 3.91,
-    "fanRpm": null
-  },
-  "memory": {
-    "usedGb": 14.3,
-    "totalGb": 28.0,
-    "percent": 51.0,
-    "availableGb": 13.7,
-    "speedMts": 6400
-  },
-  "storage": [
-    {
-      "name": "Micron 2400 MTFDKBA1T0QFM",
-      "driveLetter": "C:",
-      "tempC": 36.0,
-      "healthPercent": 100.0,
-      "healthStatus": "Healthy (OK)",
-      "busType": "NVMe",
-      "mediaType": "Solid State Drive (SSD)",
-      "usedGb": 412.5,
-      "totalGb": 953.8,
-      "readSpeedMBps": 1.2,
-      "writeSpeedMBps": 0.4
-    }
-  ],
-  "network": {
-    "adapterName": "Wi-Fi",
-    "adapterDescription": "Intel(R) Wi-Fi 6E AX210 160MHz",
-    "downloadMbps": 4.82,
-    "uploadMbps": 0.65
-  },
-  "chassis": {
-    "chassisAirTempC": 36.8,
-    "chassisAirTempF": 98.2,
-    "estimatedAmbientTempC": 22.4,
-    "estimatedAmbientTempF": 72.3,
-    "thermalResistanceCPerW": 0.35,
-    "confidencePercent": 85
-  }
-}
-```
-
-### 6.3 WebSocket Live Telemetry (`WS /api/v1/stream`)
-Clients connecting to `/api/v1/stream` receive real-time JSON frames on every engine polling cycle (default: 1000ms). The payload matches the `SystemSummary` data contract.
-
----
-
-## 7. Configuration Reference
-
-Application settings are persisted to `%LOCALAPPDATA%\inFaux\config.json`. Modifications made via the UI Settings tab are atomically saved.
-
-| Key | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `apiPort` | `int` | `8765` | Port for the embedded REST and WebSocket server |
-| `enableApi` | `bool` | `true` | Enables or disables the embedded HTTP/WebSocket API |
-| `apiBindLocalhostOnly` | `bool` | `true` | When true, binds only to loopback (`127.0.0.1`) |
-| `pollingIntervalMs` | `int` | `1000` | Telemetry harvest interval in milliseconds (250ms to 2000ms) |
-| `traySensorTarget` | `string` | `"cpu_temp"` | Tray badge metric: `"cpu_temp"`, `"gpu_temp"`, or `"auto_max_temp"` |
-| `preferredNetworkAdapter` | `string` | `"Auto"` | Interface to monitor: `"Auto"` (highest traffic) or specific adapter name |
-| `chassisProfile` | `string` | `"Auto"` | Enclosure profile for air cavity modeling: `"Auto"`, `"Laptop"`, `"Desktop"` |
-| `coolerProfile` | `string` | `"Auto"` | Thermal dissipation scaling: `"Auto"`, `"AIO"`, `"TowerAir"`, `"Compact"` |
-| `cpuThermalOffset` | `double` | `0.0` | Live calibration offset in °C (-15.0 to +15.0) |
-| `cpuTdpOverrideWatts` | `int` | `0` | Package TDP target for Joule heating (0 = auto-detect) |
-| `gpuNameAliases` | `object` | `{}` | Custom hardware labels and GPU name overrides keyed by ID or description |
-| `trayDisplayBadge` | `bool` | `true` | Toggle rendering the live numeric temperature badge on the tray icon |
-| `startWithWindows` | `bool` | `true` | Start on user logon via Windows Task Scheduler (0 UAC prompts) |
-| `checkForUpdates` | `bool` | `true` | Automatic GitHub release auditor check |
-
----
-
-## 8. Build, Release & Verification Pipeline
-
-### 8.1 Build Prerequisites
-* Windows 10 (Build 19041+) or Windows 11
-* [.NET 10.0 SDK](https://dotnet.microsoft.com/)
-
-### 8.2 Compilation Commands
-```powershell
-# Standard Debug build
-dotnet build -c Debug
-
-# Single-file self-contained Release publish
-dotnet publish InFox.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
-```
-
-### 8.3 Release Automation (`release.ps1`)
-The automated release script builds the single-file binary, calculates cryptographic hashes, and stages release artifacts:
-```powershell
-.\release.ps1 -Version "1.2.0" -SkipGit
-```
-
-Outputs produced in `publish/`:
-* `inFaux.exe` (Self-contained executable)
-* `SHA256SUMS.txt` (Full hash manifest)
-* `inFaux.exe.sha256` (Single hash file)
-
-### 8.4 Cryptographic Verification (`verify.ps1`)
-Users can verify their local binary against official published GitHub Release checksums:
-```powershell
-.\verify.ps1
-```
-
----
-
-*Copyright © FoxDen Software. Distributed under the PolyForm Noncommercial License 1.0.0.*
+* **Theme Modes
