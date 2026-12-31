@@ -65,6 +65,174 @@ namespace InFox
 
             base.OnStartup(e);
 
+            // 0. Parse CLI flags before single-instance mutex so --install / --uninstall work even while running
+            bool isInstall = false;
+            bool isUninstall = false;
+            bool isSilent = false;
+            bool isPortable = false;
+            bool isHeadless = false;
+            bool hasMinFlag = false;
+            bool forceShow = false;
+            bool startMinimized = ConfigManager.Instance.Config.MinimizeOnStartup;
+
+            foreach (var arg in e.Args)
+            {
+                if (arg.Equals("--install", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("/install", StringComparison.OrdinalIgnoreCase))
+                {
+                    isInstall = true;
+                }
+                else if (arg.Equals("--uninstall", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("/uninstall", StringComparison.OrdinalIgnoreCase))
+                {
+                    isUninstall = true;
+                }
+                else if (arg.Equals("--silent", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("/silent", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("/S", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("-s", StringComparison.OrdinalIgnoreCase))
+                {
+                    isSilent = true;
+                }
+                else if (arg.Equals("--portable", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("/portable", StringComparison.OrdinalIgnoreCase))
+                {
+                    isPortable = true;
+                }
+                else if (arg.Equals("--headless", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("-h", StringComparison.OrdinalIgnoreCase))
+                {
+                    isHeadless = true;
+                    startMinimized = true;
+                }
+                else if (arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("-m", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("--tray-only", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("/min", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasMinFlag = true;
+                    startMinimized = true;
+                }
+                else if (arg.Equals("--show", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("/show", StringComparison.OrdinalIgnoreCase))
+                {
+                    forceShow = true;
+                }
+            }
+
+            if (forceShow && !isHeadless)
+            {
+                startMinimized = false;
+            }
+
+            if (isInstall)
+            {
+                bool ok = SelfInstallerService.Install(isSilent, out string err);
+                if (!isSilent)
+                {
+                    if (ok)
+                    {
+                        SelfInstallerService.LaunchInstalled();
+                    }
+                    else
+                    {
+                        System.Windows.MessageBox.Show(
+                            $"Installation failed: {err}",
+                            "inFaux Setup",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Error);
+                    }
+                }
+                Environment.Exit(ok ? 0 : 1);
+                return;
+            }
+
+            if (isUninstall)
+            {
+                if (!isSilent)
+                {
+                    var confirm = System.Windows.MessageBox.Show(
+                        "Uninstall inFaux from this PC?\n\nThis removes the Start Menu shortcut, startup task, and program files (your settings are preserved).",
+                        "Uninstall inFaux",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question);
+                    if (confirm != MessageBoxResult.Yes)
+                    {
+                        Environment.Exit(0);
+                        return;
+                    }
+                }
+
+                bool ok = SelfInstallerService.Uninstall(isSilent, out string err);
+                if (!isSilent && !ok)
+                {
+                    System.Windows.MessageBox.Show(
+                        $"Uninstallation failed: {err}",
+                        "Uninstall inFaux",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
+                Environment.Exit(ok ? 0 : 1);
+                return;
+            }
+
+            // 0.5. Initialize Active Fox Theme early so any launch mode dialog matches user styling
+            try
+            {
+                ThemeService.Initialize(ConfigManager.Instance.Config.Theme);
+            }
+            catch (Exception ex)
+            {
+                LoggingService.Instance.Warning("Theme", $"Failed to initialize theme: {ex.Message}");
+            }
+
+            // 0.6. Launch-mode check when double-clicked outside the install directory
+            if (!isPortable && !isHeadless && !hasMinFlag)
+            {
+                var (mode, installedVer, currentVer) = SelfInstallerService.EvaluateLaunchState();
+                if (mode != InstallPromptMode.None)
+                {
+                    var dlg = new LaunchModeWindow(mode, installedVer, currentVer);
+                    dlg.ShowDialog();
+
+                    if (dlg.Choice == LaunchModeChoice.Cancel)
+                    {
+                        Environment.Exit(0);
+                        return;
+                    }
+
+                    if (dlg.Choice == LaunchModeChoice.PrimaryAction)
+                    {
+                        if (mode == InstallPromptMode.AlreadyInstalled)
+                        {
+                            SelfInstallerService.LaunchInstalled();
+                            Environment.Exit(0);
+                            return;
+                        }
+
+                        bool ok = SelfInstallerService.Install(silent: false, out string err);
+                        if (ok)
+                        {
+                            SelfInstallerService.LaunchInstalled();
+                        }
+                        else
+                        {
+                            System.Windows.MessageBox.Show(
+                                $"Installation failed: {err}",
+                                "inFaux Setup",
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Error);
+                        }
+                        Environment.Exit(ok ? 0 : 1);
+                        return;
+                    }
+                    if (dlg.Choice == LaunchModeChoice.RunPortable)
+                    {
+                        startMinimized = false;
+                    }
+                }
+            }
+
             // 1. Single-Instance Check
             const string mutexName = @"Local\inFaux_SingleInstance_Mutex";
             _singleInstanceMutex = new Mutex(true, mutexName, out bool createdNew);
@@ -77,16 +245,6 @@ namespace InFox
             }
 
             LoggingService.Instance.Info("App", $"=== Starting inFaux {UpdateService.Instance.GetCurrentVersionString()} (FoxDen Software) ===");
-
-            // 1.5. Initialize Active Fox Theme
-            try
-            {
-                ThemeService.Initialize(ConfigManager.Instance.Config.Theme);
-            }
-            catch (Exception ex)
-            {
-                LoggingService.Instance.Warning("Theme", $"Failed to initialize theme: {ex.Message}");
-            }
 
             // 2. Initialize Telemetry Engine
             try
@@ -118,26 +276,6 @@ namespace InFox
                 LoggingService.Instance.Warning("App", $"Failed to initialize BTHome BLE service: {ex.Message}");
             }
 
-            bool isHeadless = false;
-            bool startMinimized = ConfigManager.Instance.Config.MinimizeOnStartup;
-
-            foreach (var arg in e.Args)
-            {
-                if (arg.Equals("--headless", StringComparison.OrdinalIgnoreCase) ||
-                    arg.Equals("-h", StringComparison.OrdinalIgnoreCase))
-                {
-                    isHeadless = true;
-                    startMinimized = true;
-                }
-                else if (arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase) ||
-                    arg.Equals("-m", StringComparison.OrdinalIgnoreCase) ||
-                    arg.Equals("--tray-only", StringComparison.OrdinalIgnoreCase) ||
-                    arg.Equals("/min", StringComparison.OrdinalIgnoreCase))
-                {
-                    startMinimized = true;
-                }
-            }
-
             // 4. Initialize System Tray Manager (unless running in pure headless mode)
             if (!isHeadless)
             {
@@ -155,6 +293,8 @@ namespace InFox
 
                 // 5. Create Main Dashboard Window
                 _mainWindow = new MainWindow();
+                // Ensure HWND exists even when starting minimized to tray so WM_SHOW_INFAUX wakeup always works
+                new System.Windows.Interop.WindowInteropHelper(_mainWindow).EnsureHandle();
 
                 if (!startMinimized)
                 {

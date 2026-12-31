@@ -593,6 +593,12 @@ namespace InFox.Views
                             });
                             ExitApplication();
                         }
+                        else if (SelfInstallerService.IsRunningFromInstallDir())
+                        {
+                            // Self-uninstall fallback for WinGet / standalone EXE installs without uninstall.ps1
+                            SelfInstallerService.Uninstall(silent: true, out _);
+                            ExitApplication();
+                        }
                         else
                         {
                             // Portable cleanup fallback

@@ -1219,17 +1219,18 @@ section[id] {
   padding-top: 28px;
   border-top: 1px solid var(--border-subtle);
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 24px;
+  flex-direction: column;
+  gap: 16px;
   font-size: 0.82rem;
 }
 
-.footer-bottom-left {
-  flex: 1;
-  min-width: 280px;
-  max-width: 900px;
+.footer-bottom-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px 24px;
+  width: 100%;
 }
 
 .footer-meta-brand {
@@ -1237,7 +1238,21 @@ section[id] {
   align-items: center;
   gap: 18px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+}
+
+.footer-back-top {
+  color: var(--brand-accent-hover);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: opacity var(--transition-fast);
+}
+
+.footer-back-top:hover {
+  opacity: 0.85;
+}
+
+.footer-disclaimers {
+  width: 100%;
 }
 
 .footer-foxden-link {
@@ -1268,6 +1283,10 @@ section[id] {
   font-size: 0.8rem;
   margin-top: 8px;
   line-height: 1.5;
+}
+
+.footer-disclaimer:first-child {
+  margin-top: 0;
 }
 
 /* Responsive */

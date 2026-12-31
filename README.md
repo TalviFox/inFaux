@@ -17,6 +17,7 @@
   <a href="https://github.com/TalviFox/inFaux"><img src="https://img.shields.io/badge/Kernel%20Drivers-0%20(100%25%20Driverless)-success.svg" alt="Driverless" /></a>
   <a href="https://github.com/TalviFox/inFaux"><img src="https://img.shields.io/badge/Elevation-Standard%20User%20(asInvoker)-success.svg" alt="Privilege" /></a>
   <a href="https://github.com/TalviFox/inFaux/releases"><img src="https://img.shields.io/github/downloads/TalviFox/inFaux/total?color=orange&label=Downloads" alt="GitHub Downloads" /></a>
+  <a href="#option-1-winget-recommended"><img src="https://img.shields.io/badge/winget-FoxDenSoftware.inFaux-0078D4?logo=windows&logoColor=white" alt="WinGet" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg" alt="License" /></a>
   <a href="https://ko-fi.com/foxdensoftware"><img src="https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=kofi&logoColor=white" alt="Support on Ko-fi" /></a>
 </p>
@@ -40,7 +41,14 @@
 
 ## 🚀 Quick Install & Downloads
 
-### Option 1: One-Line PowerShell Install
+### Option 1: WinGet (Recommended)
+Run in any standard **(non-elevated)** terminal:
+
+```powershell
+winget install -e --id FoxDenSoftware.inFaux
+```
+
+### Option 2: One-Line PowerShell Install
 Run in any standard **(non-elevated)** PowerShell terminal:
 
 ```powershell
@@ -50,8 +58,8 @@ irm https://raw.githubusercontent.com/TalviFox/inFaux/main/install.ps1 | iex
 > [!NOTE]
 > **No Admin Privileges Needed:** inFaux is 100% zero-driver and designed to run safely with standard user permissions (`asInvoker`). Do not run the installer as Administrator!
 
-### Option 2: Standalone Portable Binary
-Prefer a standalone portable executable? Grab `inFaux.exe` directly:
+### Option 3: Standalone / Self-Installing Binary
+Prefer grabbing `inFaux.exe` directly? Double-clicking it lets you install cleanly (zero UAC, Start Menu shortcut & icon) or run portable right where it sits:
 
 * 📦 **[Download Latest inFaux Release](https://github.com/TalviFox/inFaux/releases/latest)**
 * 🗂️ **[View All Releases & Changelogs](https://github.com/TalviFox/inFaux/releases)**
@@ -62,7 +70,7 @@ Prefer a standalone portable executable? Grab `inFaux.exe` directly:
 ## ✨ Features at a Glance
 
 * 🛡️ **100% Driverless & Zero-UAC:** Zero kernel drivers (`.sys`), zero background services, zero elevation prompts. Fully compatible with Windows 11 Core Isolation, Memory Integrity (HVCI), and Defender.
-* 🌡️ **Thermodynamic Observer:** Real physics instead of driver exploits. Models processor thermal mass, Joule heating, and per-core thermal flux, anchored directly to physical NVMe SMART diodes and liquid cooler loops.
+* 🌡️ **Thermodynamic Observer:** Real physics instead of driver exploits. Models processor thermal mass, Joule heating, and per-core temperature modeling, anchored directly to physical NVMe SMART diodes and liquid cooler loops.
 * 📡 **Passive Bluetooth Telemetry (BTHome v2):** Listens passively for open BLE environmental beacons (Shelly BLU H&T, ESPHome, ThermoBeacon) to track ambient room, case, and radiator exhaust temps with zero USB dongles.
 * 🎮 **Stream Deck Companion:** Live hardware gauges on your desk with 1-click in-app installation, custom key renaming, and tap-to-cycle metrics.
 * 🔢 **Dynamic Numeric System Tray Icon:** Renders live, high-legibility temperature numbers right onto your Windows taskbar, with automatic safety color escalation (amber/red).

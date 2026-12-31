@@ -56,10 +56,12 @@ Write-Host "[*] Target Release Version: v$cleanVersion" -ForegroundColor Cyan
 
 # 2. Update InFox.csproj Version
 if (-not $DryRun) {
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
     Write-Host "[*] Updating <Version> in InFox.csproj..." -ForegroundColor Cyan
     $csprojContent = Get-Content $csprojPath -Raw
     $csprojContent = [regex]::Replace($csprojContent, "<Version>.*?</Version>", "<Version>$cleanVersion</Version>")
-    Set-Content -Path $csprojPath -Value $csprojContent -Encoding UTF8
+    [System.IO.File]::WriteAllText($csprojPath, $csprojContent, $utf8NoBom)
 
     # Update install.ps1 version & release tag
     $installScriptPath = Join-Path $root "install.ps1"
@@ -68,7 +70,7 @@ if (-not $DryRun) {
         $installContent = Get-Content $installScriptPath -Raw
         $installContent = [regex]::Replace($installContent, '(?m)Version \d+\.\d+\.\d+', "Version $cleanVersion")
         $installContent = [regex]::Replace($installContent, '(?m)\$releaseTag\s*=\s*"v\d+\.\d+\.\d+"', "`$releaseTag = `"v$cleanVersion`"")
-        Set-Content -Path $installScriptPath -Value $installContent -Encoding UTF8
+        [System.IO.File]::WriteAllText($installScriptPath, $installContent, $utf8NoBom)
     }
 
     # Update uninstall.ps1 version
@@ -77,7 +79,7 @@ if (-not $DryRun) {
         Write-Host "[*] Updating version in uninstall.ps1..." -ForegroundColor Cyan
         $uninstallContent = Get-Content $uninstallScriptPath -Raw
         $uninstallContent = [regex]::Replace($uninstallContent, '(?m)Version \d+\.\d+\.\d+', "Version $cleanVersion")
-        Set-Content -Path $uninstallScriptPath -Value $uninstallContent -Encoding UTF8
+        [System.IO.File]::WriteAllText($uninstallScriptPath, $uninstallContent, $utf8NoBom)
     }
 }
 
@@ -288,7 +290,13 @@ else {
 
 ### ⚡ Quick Install (Non-Elevated PowerShell)
 
-Run in a standard **(non-administrator)** PowerShell window:
+Install via WinGet (recommended):
+
+${tripleBt}powershell
+winget install -e --id FoxDenSoftware.inFaux
+${tripleBt}
+
+Or run in a standard **(non-administrator)** PowerShell window:
 
 ${tripleBt}powershell
 irm https://raw.githubusercontent.com/TalviFox/inFaux/main/install.ps1 | iex
@@ -301,7 +309,7 @@ ${tripleBt}
 ## $memoEmoji What's New in v$cleanVersion
 
 - **100% Zero-Driver Architecture:** Runs completely as standard user (${bt}asInvoker${bt}) with **0 UAC prompts**, 0 kernel drivers (${bt}.sys${bt}), and passes Windows 11 Core Isolation / Memory Integrity without flags.
-- **The Thermodynamic Observer:** Per-core thermal flux simulation using Newton's cooling laws, dynamic Joule heating, and passive chassis baselines.
+- **The Thermodynamic Observer:** Per-core temperature modeling using Newton's cooling laws, dynamic Joule heating, and passive chassis baselines.
 - **Curated Multi-View Dashboard:** Instant glanceable metric cards with 60-second rolling sparklines for CPU, GPU, RAM, Storage, and Network, plus deep per-component drilldown views.
 - **Built-In Stream Deck Companion (Zero-Config LCM):**
   - Live CPU wattage, GPU wattage, RAM usage, and Network throughput gauges directly on your Stream Deck.

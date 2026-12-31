@@ -1,6 +1,6 @@
 # inFaux Detailed Technical Specification
 
-> **Specification Version:** 1.2.2  
+> **Specification Version:** 1.2.3  
 > **Document Status:** Active Specification  
 > **Repository:** [TalviFox/inFaux](https://github.com/TalviFox/inFaux)  
 > **Companion Document:** [README.md](README.md)
@@ -76,7 +76,7 @@ The thermal mass of the processor package (silicon die, STIM, and nickel-plated 
 
 $$T_{\text{IHS}}[n] = T_{\text{IHS}}[n-1] + \alpha \cdot \left( T_{\text{target}}[n] - T_{\text{IHS}}[n-1] \right)$$
 
-where the smoothing coefficient $\alpha$ is dynamic based on thermal flux direction:
+where the smoothing coefficient $\alpha$ is dynamic based on heating or cooling direction:
 * **Rapid Thermal Inrush ($\Delta T > 0$):**
   $$\tau_{\text{rise}} = 1.8\,\text{seconds} \quad \implies \quad \alpha_{\text{rise}} = 1 - e^{-\Delta t / \tau_{\text{rise}}}$$
 * **Gradual Radiative Dissipation ($\Delta T < 0$):**
@@ -94,7 +94,7 @@ Where:
 * $U_i \in [0, 1]$ is the utilization percentage of core $i$.
 * $\text{TDP}$ is the processor thermal design power (auto-detected or overridden in settings).
 
-### 2.5 Localized Per-Core Thermal Flux Modeling
+### 2.5 Localized Per-Core Temperature Modeling
 Individual cores and compute clusters (e.g., AMD Zen CCX / CCD or Intel P-Core / E-Core clusters) exhibit non-uniform temperature gradients during asymmetric workloads. `inFaux` distributes thermal load across the package matrix:
 * Cores sustaining boost frequencies ($f_i > f_{\text{base}}$) at high loads receive localized positive thermal deltas (+4°C to +18°C above IHS base).
 * Idle cores adjacent to loaded clusters reflect conductive bleed while idle isolated cores remain near the cold plate floor.

@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
       img: 'assets/screenshots/inFaux-Main-Screen.png',
       caption: 'inFaux Native Dashboard: Real-time CPU, GPU, Memory, Network, and Storage telemetry with zero kernel drivers.'
     },
-    flux: {
+    cores: {
       img: 'assets/screenshots/inFaux-Core-Temps.png',
       caption: 'Per-Core Silicon Temps: Live physical-first core breakdown, SMT/HT demystification, and dynamic turbo boost indicators without kernel drivers.'
     },
